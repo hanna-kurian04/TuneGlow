@@ -1,0 +1,26 @@
+menu "Tune Glow"
+    choice GLOW_EFFECT
+        prompt "LED effect"
+        default GLOW_EFFECT_BANDS
+        config GLOW_EFFECT_BANDS
+            bool "bands: bass/mid/treble -> red/green/blue"
+        config GLOW_EFFECT_BEAT
+            bool "beat: band colors, flash on every bass hit"
+        config GLOW_EFFECT_MOOD
+            bool "mood: calm = soft amber, intense = vivid magenta"
+    endchoice
+
+    config GLOW_MAX_BRIGHTNESS
+        int "Maximum LED brightness (0-255)"
+        range 1 255
+        default 96
+        help
+            Scales every LED value. 23 WS2812 LEDs at full white can draw over 1 A.
+
+    config GLOW_INPUT_GAIN
+        int "Software mic gain (percent)"
+        range 10 2000
+        default 100
+        help
+            Multiplies the mic signal before analysis. Raise it if the LEDs stay dark.
+endmenu

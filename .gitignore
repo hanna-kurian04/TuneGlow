@@ -2,3 +2,8 @@ __pycache__/
 .pytest_cache/
 *.pyc
 .superpowers/
+
+firmware/build/
+firmware/sdkconfig
+firmware/sdkconfig.old
+firmware/host_test/test_core
