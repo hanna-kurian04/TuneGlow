@@ -23,4 +23,15 @@ menu "Tune Glow"
         default 400
         help
             Multiplies the mic signal before analysis. Raise it if the LEDs stay dark.
+    config GLOW_GATE_PERCENT
+        int "Quiet gate (percent of calibrated noise)"
+        range 100 1000
+        default 200
+        help
+            Mic signal at or below this multiple of the noise measured at boot counts as quiet.
+
+    config GLOW_IDLE_BRIGHTNESS
+        int "Idle glow brightness when quiet (0 = off)"
+        range 0 255
+        default 40
 endmenu

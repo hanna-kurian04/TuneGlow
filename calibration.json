@@ -1,0 +1,15 @@
+{
+ "samples": 15,
+ "median_of_medians": 46.0,
+ "median_min": 0.0,
+ "median_max": 53.0,
+ "mean_of_means": 52.0,
+ "ac_rms_median": 45.6,
+ "ac_rms_max": 95.5,
+ "max_seen": 456.0,
+ "boot_calibration": {
+  "adc_median_counts": 53,
+  "noise_rms_counts": 22.0,
+  "gate_counts": 44.1
+ }
+}

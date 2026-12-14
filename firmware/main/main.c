@@ -117,11 +117,48 @@ static bool read_frame(adc_oneshot_unit_handle_t adc, float *frame, bool with_me
     return true;
 }
 
+static int cmp_f(const void *a, const void *b) { float x = *(const float *)a, y = *(const float *)b; return (x > y) - (x < y); }
+
+#define CAL_FRAMES 30 /* ~2 s of quiet */
+static float cal_median_counts, cal_noise_counts, gate_counts;
+
+/* Measure the resting ADC median and noise while the room is quiet. */
+static void calibrate(adc_oneshot_unit_handle_t adc, led_strip_handle_t ring, led_strip_handle_t status) {
+    static float frame[FRAME_SAMPLES];
+    float med[CAL_FRAMES], ac[CAL_FRAMES];
+    int got = 0;
+    glow_rgb_t white = {255, 255, 255};
+    show_all(ring, RING_LEDS, white);   /* white = "calibrating, stay quiet" */
+    show_all(status, STATUS_LEDS, white);
+    ESP_LOGI(TAG, "Calibrating for ~2 s - keep quiet");
+    for (int tries = 0; got < CAL_FRAMES && tries < CAL_FRAMES * 3; tries++) {
+        if (!read_frame(adc, frame, true)) continue;
+        med[got] = (float)stats.median;
+        ac[got] = stats.ac_rms;
+        got++;
+    }
+    if (got < 5) { ESP_LOGE(TAG, "Calibration failed (%d frames)", got); gate_counts = 10; return; }
+    qsort(med, got, sizeof(float), cmp_f);
+    qsort(ac, got, sizeof(float), cmp_f);
+    cal_median_counts = med[got / 2];
+    cal_noise_counts = ac[got / 2];
+    gate_counts = cal_noise_counts * CONFIG_GLOW_GATE_PERCENT / 100.0f;
+    if (gate_counts < 10) gate_counts = 10;
+    ESP_LOGI(TAG, "CALIBRATED: ADC median=%.0f counts, noise=%.1f counts rms, gate=%.1f counts", cal_median_counts, cal_noise_counts, gate_counts);
+}
+
+static glow_rgb_t idle_color(void) {
+    glow_rgb_t c = {0, (uint8_t)(CONFIG_GLOW_IDLE_BRIGHTNESS / 3), (uint8_t)CONFIG_GLOW_IDLE_BRIGHTNESS};
+    return c;
+}
+
 void app_main(void) {
     led_strip_handle_t ring = new_strip(RING_GPIO, RING_LEDS);
     led_strip_handle_t strip = new_strip(STRIP_GPIO, STRIP_LEDS);
     led_strip_handle_t status = new_strip(STATUS_GPIO, STATUS_LEDS);
     adc_oneshot_unit_handle_t adc = adc_start();
+
+    calibrate(adc, ring, status);
 
     glow_effect_state_t fx;
     glow_effect_init(&fx, EFFECT, SAMPLE_RATE_HZ);
@@ -137,13 +174,20 @@ void app_main(void) {
             vTaskDelay(pdMS_TO_TICKS(10));
             continue;
         }
+        bool quiet = stats.ac_rms < gate_counts;       /* at or below the calibrated noise level */
+        if (quiet) memset(frame, 0, sizeof frame);
         glow_rgb_t c = glow_effect_process(&fx, frame, FRAME_SAMPLES, spec);
+        glow_rgb_t idle = idle_color();
+        if (!(c.r | c.g | c.b)) c = idle;                 /* always on: dim idle glow when quiet */
         if (log_now)
-            ESP_LOGI(TAG, "mic raw: median=%d mean=%.1f min=%d max=%d ac_rms=%.1f counts rate=%.0fHz | rgb=(%d,%d,%d)",
-                     stats.median, stats.mean, stats.min, stats.max, stats.ac_rms, actual_rate_hz, c.r, c.g, c.b);
+            ESP_LOGI(TAG, "mic raw: median=%d mean=%.1f min=%d max=%d ac_rms=%.1f counts rate=%.0fHz gate=%.0f %s | rgb=(%d,%d,%d)",
+                     stats.median, stats.mean, stats.min, stats.max, stats.ac_rms, actual_rate_hz, gate_counts, stats.ac_rms < gate_counts ? "QUIET" : "SOUND", c.r, c.g, c.b);
         show_all(ring, RING_LEDS, c);
         show_all(status, STATUS_LEDS, c);
-        for (int i = 0; i < STRIP_LEDS; i++) led_strip_set_pixel(strip, i, scale(spec[i][0]), scale(spec[i][1]), scale(spec[i][2]));
+        for (int i = 0; i < STRIP_LEDS; i++) {
+            bool off = !(spec[i][0] | spec[i][1] | spec[i][2]);
+            led_strip_set_pixel(strip, i, scale(off ? idle.r : spec[i][0]), scale(off ? idle.g : spec[i][1]), scale(off ? idle.b : spec[i][2]));
+        }
         led_strip_refresh(strip);
         vTaskDelay(1); /* let the idle task run (watchdog) */
     }
