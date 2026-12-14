@@ -20,7 +20,7 @@ menu "Tune Glow"
     config GLOW_INPUT_GAIN
         int "Software mic gain (percent)"
         range 10 2000
-        default 100
+        default 400
         help
             Multiplies the mic signal before analysis. Raise it if the LEDs stay dark.
 endmenu

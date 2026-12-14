@@ -6,6 +6,8 @@
 #define PEAK_FLOOR 1e-4f
 #define PEAK_DECAY 0.98f
 #define GAMMA 0.6f
+#define SAT_BOOST 1.0f
+#define SAT_FLOOR 0.5f
 #define MIN_LEVEL 0.25f
 #define ATTACK 0.7f
 #define RELEASE 0.2f

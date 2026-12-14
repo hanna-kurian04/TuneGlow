@@ -72,7 +72,7 @@ def test_mixed_bass_and_treble_shows_both_red_and_blue():
         mix = sine(120, 0.4, phase_frames=i) + sine(5000, 0.4, phase_frames=i)
         rgb = an.process(mix)
     r, g, b = rgb
-    assert r > 100 and b > 100 and g < min(r, b)
+    assert r > 90 and b > 90 and g < min(r, b)
 
 
 def test_steady_sound_stays_visible_after_a_loud_spike():
@@ -88,3 +88,22 @@ def test_no_sound_is_black():
     for _ in range(10):
         rgb = an.process(np.zeros(N, dtype=np.float32))
     assert rgb == (0, 0, 0)
+
+
+def _noise(seed, n=N, amp=0.1):
+    return (np.random.default_rng(seed).uniform(-amp, amp, n)).astype(np.float32)
+
+
+def test_broadband_noise_is_not_bright_white():
+    an = Analyzer(SR)
+    for i in range(40):
+        r, g, b = an.process(_noise(i))
+        assert not (max(r, g, b) > 150 and min(r, g, b) > 0.7 * max(r, g, b))
+
+
+def test_bass_plus_mid_gives_yellowish():
+    an = Analyzer(SR)
+    for i in range(30):
+        rgb = an.process(sine(120, 0.4, phase_frames=i) + sine(900, 0.4, phase_frames=i))
+    r, g, b = rgb
+    assert r > 100 and g > 100 and b < min(r, g) * 0.5

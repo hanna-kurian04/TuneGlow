@@ -116,7 +116,30 @@ static void test_spectrum(void) {
     CHECK(sum == 0);
 }
 
+static void test_noise_not_white(void) {
+    glow_analyzer_t a; glow_analyzer_init(&a, SR);
+    unsigned seed = 12345; float f[N]; int bad = 0;
+    for (int i = 0; i < 40; i++) {
+        for (int k = 0; k < N; k++) { seed = seed * 1664525u + 1013904223u; f[k] = ((float)(seed >> 8) / 8388608.0f - 1.0f) * 0.1f; }
+        glow_rgb_t c = glow_analyzer_process(&a, f, N);
+        int hi = mx(c), lo = c.r < c.g ? (c.r < c.b ? c.r : c.b) : (c.g < c.b ? c.g : c.b);
+        if (hi > 150 && lo > 0.7f * hi) bad++;
+    }
+    CHECK(bad == 0);
+}
+static void test_bass_mid_yellow(void) {
+    glow_analyzer_t a; glow_analyzer_init(&a, SR);
+    float f1[N], f2[N]; glow_rgb_t c = {0, 0, 0};
+    for (int i = 0; i < 30; i++) {
+        sine(f1, 120, 0.4f, i); sine(f2, 900, 0.4f, i);
+        for (int k = 0; k < N; k++) f1[k] += f2[k];
+        c = glow_analyzer_process(&a, f1, N);
+    }
+    CHECK(c.r > 100 && c.g > 100 && c.b < (c.r < c.g ? c.r : c.g) / 2);
+}
+
 int main(void) {
+    test_noise_not_white(); test_bass_mid_yellow();
     test_hsv(); test_fft_peak_bin(); test_bands_colors(); test_mix(); test_silence_and_clipping();
     test_loud_then_quiet_and_spike(); test_beat(); test_mood(); test_spectrum();
     printf("%d checks, %d failures\n", checks, failures);

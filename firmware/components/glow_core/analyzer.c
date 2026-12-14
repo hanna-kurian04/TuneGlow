@@ -66,7 +66,11 @@ glow_rgb_t glow_analyzer_step(glow_analyzer_t *a, float rms, const float *mags, 
         a->loud_peak = lp;
         float loud = rms / lp; if (loud > 1) loud = 1;
         float scale = MIN_LEVEL + (1 - MIN_LEVEL) * loud;
-        for (int i = 0; i < 3; i++) target[i] = (top > 0 ? norm[i] / top : 0) * scale;
+        float t[3], tmin = 1e9f, tmax = 0;
+        for (int i = 0; i < 3; i++) { t[i] = top > 0 ? norm[i] / top : 0; if (t[i] < tmin) tmin = t[i]; }
+        for (int i = 0; i < 3; i++) { t[i] -= SAT_BOOST * tmin; if (t[i] > tmax) tmax = t[i]; }
+        float div = tmax > SAT_FLOOR ? tmax : SAT_FLOOR;
+        for (int i = 0; i < 3; i++) target[i] = (t[i] / div) * scale;
     }
     uint8_t out[3];
     for (int i = 0; i < 3; i++) {

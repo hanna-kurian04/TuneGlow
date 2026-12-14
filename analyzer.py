@@ -6,6 +6,8 @@ NOISE_GATE = 0.003     # frame RMS below this counts as silence
 PEAK_FLOOR = 1e-4      # minimum per-band auto-gain peak
 PEAK_DECAY = 0.98      # per-frame decay of the per-band peak (~1.6 s half-life at 46 ms frames)
 GAMMA = 0.6            # <1 lifts dim values so they are visible on the LEDs
+SAT_BOOST = 1.0        # subtract this share of the weakest band so flat spectra don't look white
+SAT_FLOOR = 0.5        # ...and never boost a nearly-flat spectrum back up to full brightness
 MIN_LEVEL = 0.25       # brightness floor while sound is present
 ATTACK = 0.7           # smoothing: higher = faster
 RELEASE = 0.2
@@ -36,6 +38,8 @@ class Analyzer:
             norm = energy / self._peaks                      # each band 0..1
             top = norm.max()
             target = norm / top if top > 0 else np.zeros(3)  # strongest band -> full color
+            target = target - SAT_BOOST * target.min()
+            target = target / max(target.max(), SAT_FLOOR)
             self._loud_peak = max(rms, self._loud_peak * PEAK_DECAY, NOISE_GATE)
             loud = min(rms / self._loud_peak, 1.0)
             target = target * (MIN_LEVEL + (1 - MIN_LEVEL) * loud)
